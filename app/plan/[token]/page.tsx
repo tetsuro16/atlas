@@ -1,13 +1,38 @@
 /**
  * Atlas — Shared Plan Web Viewer
+ *
  * Server Component: fetches shared plan via service_role (bypasses RLS).
  * The anon client cannot read shared_plans — only the owner can.
  * This page uses the service_role key to look up by share_token.
+ *
+ * ⚠ 見せるのは「その旅程そのもの」だけ（P3.3.2）。
+ *   共有相手が知りたいのは、どこへ、いつ、何時に、どこへ行くか。
+ *   マッチ度・ハイライト・AI の解説文は共有相手の役に立たず、
+ *   「AI が作った旅程」の見た目を強くするだけなので出さない。
+ * ⚠ activity.tips / transport は出さない。
+ *   Atlas は Routes API を使っておらず、移動手段・所要時間を保証できない。
+ *   保存済みの古い payload にも残っているので、**受け手側でも描かない**。
+ * ⚠ 見た目はアプリ（P2.1 Trip Overview / P3 Day Detail）に合わせる。
+ *   明るい面・細いヘアライン・落ち着いた文字色。色で飾らない。
  */
 import type { Metadata } from 'next';
 import { supabaseAdmin, type SharedPlanRow, type TripDayPlan } from '@/lib/supabase-server';
 
 const APP_STORE_URL = 'https://apps.apple.com/app/atlas-travel/id0000000000'; // TODO: 実際のIDに更新
+
+/** アプリの v1.1 light palette（atlas-app/lib/v11.ts）と同じ値 */
+const C = {
+  canvas: '#FBF9F6',
+  sheet: '#FFFFFF',
+  ink: '#14161A',
+  inkSub: '#565C65',
+  inkFaint: '#6C7178',
+  line: 'rgba(20,22,26,0.09)',
+  accentText: '#2B5FC7',
+  accentSoft: '#E5EEFD',
+};
+
+const MONTHS = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
 export async function generateMetadata({
   params,
@@ -81,163 +106,187 @@ export default async function SharedPlanPage({
   }
 
   const plan = data.plan_data;
-  const MONTHS = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  const dates = `${MONTHS[data.month - 1]} · ${plan.days.length}日間`;
 
   return (
-    <div className="min-h-screen bg-[#080600] text-white">
-      {/* Header */}
-      <div className="max-w-2xl mx-auto px-4 pt-10 pb-6">
-        <div className="flex items-center gap-2 mb-6">
-          <span className="text-amber-400 font-bold text-lg tracking-tight">Atlas</span>
-          <span className="text-white/20 text-sm">旅行プラン</span>
-        </div>
-
-        <h1 className="text-2xl font-bold text-white mb-1">{plan.name}</h1>
-        <p className="text-white/50 text-sm mb-3">{plan.tagline}</p>
-
-        <div className="flex flex-wrap gap-2 mb-6">
-          <span className="bg-amber-400/10 border border-amber-400/25 text-amber-300 text-xs font-semibold px-3 py-1 rounded-full">
-            📍 {data.destination}
-          </span>
-          <span className="bg-white/5 border border-white/10 text-white/55 text-xs font-semibold px-3 py-1 rounded-full">
-            📅 {MONTHS[data.month - 1]} · {plan.days.length}日間
-          </span>
-          {plan.match != null && (
-            <span className="bg-white/5 border border-white/10 text-white/55 text-xs font-semibold px-3 py-1 rounded-full">
-              ✦ マッチ度 {plan.match}%
-            </span>
+    <div className="min-h-screen" style={{ backgroundColor: C.canvas }}>
+      {/* 共有先はほぼスマートフォン。読み幅を決めて中央に置く */}
+      <div className="mx-auto w-full max-w-[640px] px-5">
+        {/* ── 1. どんな旅か ──
+            行き先 → 日程 → 行程名。飾りを挟まずに行程へ続ける */}
+        <header className="pt-9 pb-1">
+          <p className="text-[13px] font-semibold tracking-tight" style={{ color: C.inkFaint }}>
+            Atlas
+          </p>
+          <h1
+            className="mt-4 text-[26px] font-bold leading-tight tracking-tight"
+            style={{ color: C.ink }}
+          >
+            {data.destination}
+          </h1>
+          <p className="mt-1.5 text-[14px]" style={{ color: C.inkSub }}>
+            {dates}
+          </p>
+          {!!plan.name && (
+            <p className="mt-0.5 text-[13.5px]" style={{ color: C.inkFaint }}>
+              {plan.name}
+            </p>
           )}
-        </div>
+        </header>
 
-        {plan.highlights && plan.highlights.length > 0 && (
-          <div className="bg-white/[0.04] border border-white/8 rounded-2xl p-4 mb-6">
-            <p className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-2">ハイライト</p>
-            <ul className="space-y-1">
-              {plan.highlights.map((h, i) => (
-                <li key={i} className="text-white/70 text-sm flex items-start gap-2">
-                  <span className="text-amber-400 mt-0.5">✦</span>
-                  <span>{h}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {/* Day cards */}
-      <div className="max-w-2xl mx-auto px-4 space-y-6 pb-12">
-        {plan.days.map((day: TripDayPlan) => (
-          <DayCard key={day.day} day={day} />
-        ))}
-      </div>
-
-      {/* App CTA */}
-      <div className="max-w-2xl mx-auto px-4 pb-16">
-        <div className="bg-amber-400/8 border border-amber-400/20 rounded-2xl p-6 text-center">
-          <p className="text-amber-300 font-bold text-base mb-1">Atlasで旅を計画する</p>
-          <p className="text-white/45 text-sm mb-4">AIが3パターンの旅程を自動生成。天気・服装アドバイスも。</p>
+        {/* ── 2. 小さな導線 ──
+            長い旅程では最後まで行かない人がいるので上にも置く。
+            ただし旅程より目立たせない（1 行のリンクに留める） */}
+        <div
+          className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-b py-3"
+          style={{ borderColor: C.line }}
+        >
+          <span className="text-[13px]" style={{ color: C.inkSub }}>
+            自分の旅もAtlasでつくる
+          </span>
           <a
             href={APP_STORE_URL}
-            className="inline-block bg-amber-400 text-[#0d0900] font-bold text-sm px-6 py-3 rounded-full"
+            className="text-[13px] font-semibold underline underline-offset-2"
+            style={{ color: C.accentText }}
           >
             App Storeで開く
           </a>
         </div>
-      </div>
 
-      {/* Footer */}
-      <div className="text-center text-white/15 text-xs pb-8 px-4">
-        <p>Atlasアプリで作成した旅行プランのスナップショットです</p>
+        {/* ── 3. 旅程 ── */}
+        <div className="pt-2 pb-10">
+          {plan.days.map((day: TripDayPlan) => (
+            <DaySection
+              key={day.day}
+              day={day.day}
+              // ⚠ day をそのまま渡さない。描画しなくても RSC のペイロードに
+              //   tips / dayTips が載ってブラウザまで届く。使う値だけを渡す。
+              activities={(day.activities ?? []).map(a => ({
+                time: a.time, name: a.name, duration: a.duration,
+              }))}
+              lunch={day.lunch}
+              dinner={day.dinner}
+            />
+          ))}
+        </div>
+
+        {/* ── 4. 最後の導線 ── */}
+        <div
+          className="rounded-2xl border px-5 py-6 text-center"
+          style={{ borderColor: C.line, backgroundColor: C.sheet }}
+        >
+          <p className="text-[15.5px] font-bold" style={{ color: C.ink }}>
+            Atlasで旅を計画する
+          </p>
+          <p className="mt-1 text-[13px] leading-relaxed" style={{ color: C.inkSub }}>
+            行き先を決めると、旅程と持ち物がまとまります。
+          </p>
+          <a
+            href={APP_STORE_URL}
+            className="mt-4 inline-block rounded-full px-6 py-3 text-[14px] font-bold"
+            style={{ backgroundColor: C.accentSoft, color: C.accentText }}
+          >
+            App Storeで開く
+          </a>
+        </div>
+
+        <p className="py-8 text-center text-[11.5px]" style={{ color: C.inkFaint }}>
+          Atlasアプリで作成した旅行プランのスナップショットです
+        </p>
       </div>
     </div>
   );
 }
 
-function DayCard({ day }: { day: TripDayPlan }) {
-  const outfitItems = day.outfit
-    ? day.outfit.split(/[;、+]/).map(s => s.trim()).filter(Boolean)
-    : [];
-
+/**
+ * 1 日ぶんの予定。
+ *
+ * カードで括らず、日付の見出しと縦に並ぶ予定だけにする（アプリの Day Detail と同じ考え方）。
+ * 出すのは時刻・名前・滞在時間・食事まで。AI の解説文（dayTips）や
+ * 施設ごとの tips は出さない。
+ */
+function DaySection({
+  day, activities, lunch, dinner,
+}: {
+  day: number;
+  activities: { time: string; name: string; duration: string }[];
+  lunch?: string;
+  dinner?: string;
+}) {
   return (
-    <div className="bg-white/[0.03] border border-white/8 rounded-2xl overflow-hidden">
-      {/* Day header */}
-      <div className="bg-white/[0.04] px-5 py-3 flex items-center gap-3 border-b border-white/6">
-        <span className="text-amber-400 font-bold text-sm">Day {day.day}</span>
-        {outfitItems.length > 0 && (
-          <div className="flex flex-wrap gap-1 ml-auto">
-            {outfitItems.slice(0, 3).map((item, i) => (
-              <span key={i} className="bg-white/6 border border-white/10 text-white/55 text-[11px] px-2 py-0.5 rounded-full">
-                {item}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+    <section className="pt-7">
+      <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.ink }}>
+        Day {day}
+      </h2>
 
-      {/* dayTips */}
-      {day.dayTips && day.dayTips.length > 0 && (
-        <div className="px-5 pt-3 pb-0">
-          {day.dayTips.map((tip, i) => (
-            <p key={i} className="text-amber-300/70 text-xs flex items-start gap-1.5 mb-1">
-              <span className="mt-0.5">⚠</span>
-              <span>{tip}</span>
-            </p>
-          ))}
-        </div>
-      )}
-
-      {/* Activities */}
-      <div className="px-5 py-4 space-y-3">
-        {day.activities.map((act, i) => (
-          <div key={i} className="flex items-start gap-3">
-            <span className="text-white/30 text-xs font-mono w-10 shrink-0 mt-0.5">{act.time}</span>
-            <div className="flex-1 min-w-0">
-              <p className="text-white/85 text-sm font-medium">{act.name}</p>
-              <div className="flex flex-wrap gap-2 mt-1">
-                <span className="text-white/35 text-xs">⏱ {act.duration}</span>
-                {act.transport && (
-                  <span className="text-white/35 text-xs">🚶 {act.transport}</span>
-                )}
-              </div>
-              {act.tips && (
-                <p className="text-white/40 text-xs mt-1 leading-relaxed">{act.tips}</p>
+      <div className="mt-2">
+        {activities.map((act, i) => (
+          <div
+            key={i}
+            className="flex items-baseline gap-3 border-t py-3"
+            style={{ borderColor: C.line }}
+          >
+            <span
+              className="w-[46px] shrink-0 text-[12px] font-semibold tabular-nums"
+              style={{ color: C.inkFaint }}
+            >
+              {act.time}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15.5px] font-semibold leading-snug" style={{ color: C.ink }}>
+                {act.name}
+              </p>
+              {!!act.duration && (
+                <p className="mt-0.5 text-[12.5px]" style={{ color: C.inkFaint }}>
+                  {act.duration}
+                </p>
               )}
             </div>
           </div>
         ))}
       </div>
 
-      {/* Meals */}
-      {(day.lunch || day.dinner) && (
-        <div className="border-t border-white/6 px-5 py-3 flex flex-wrap gap-4">
-          {day.lunch && (
+      {(lunch || dinner) && (
+        <div
+          className="flex flex-wrap gap-x-8 gap-y-2 border-t pt-3"
+          style={{ borderColor: C.line }}
+        >
+          {lunch && (
             <div>
-              <p className="text-white/30 text-xs mb-0.5">🍜 ランチ</p>
-              <p className="text-white/65 text-sm">{day.lunch}</p>
+              <p className="text-[11.5px]" style={{ color: C.inkFaint }}>ランチ</p>
+              <p className="mt-0.5 text-[14px]" style={{ color: C.inkSub }}>{lunch}</p>
             </div>
           )}
-          {day.dinner && (
+          {dinner && (
             <div>
-              <p className="text-white/30 text-xs mb-0.5">🍷 ディナー</p>
-              <p className="text-white/65 text-sm">{day.dinner}</p>
+              <p className="text-[11.5px]" style={{ color: C.inkFaint }}>ディナー</p>
+              <p className="mt-0.5 text-[14px]" style={{ color: C.inkSub }}>{dinner}</p>
             </div>
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
 function ErrorPage({ title, subtitle, hint }: { title: string; subtitle: string; hint?: string }) {
   return (
-    <div className="min-h-screen bg-[#080600] flex flex-col items-center justify-center px-6 text-center">
-      <div className="text-amber-400 font-bold text-xl mb-2">Atlas</div>
-      <h1 className="text-white text-lg font-bold mb-2">{title}</h1>
-      <p className="text-white/45 text-sm mb-2">{subtitle}</p>
-      {hint && <p className="text-white/25 text-xs mb-8">{hint}</p>}
+    <div
+      className="flex min-h-screen flex-col items-center justify-center px-6 text-center"
+      style={{ backgroundColor: C.canvas }}
+    >
+      <p className="text-[13px] font-semibold tracking-tight" style={{ color: C.inkFaint }}>
+        Atlas
+      </p>
+      <h1 className="mt-3 text-[19px] font-bold tracking-tight" style={{ color: C.ink }}>
+        {title}
+      </h1>
+      <p className="mt-2 text-[14px]" style={{ color: C.inkSub }}>{subtitle}</p>
+      {hint && <p className="mt-1 text-[12.5px]" style={{ color: C.inkFaint }}>{hint}</p>}
       <a
         href="/"
-        className="text-amber-400/70 text-sm underline underline-offset-2"
+        className="mt-8 text-[13.5px] font-semibold underline underline-offset-2"
+        style={{ color: C.accentText }}
       >
         トップへ戻る
       </a>
