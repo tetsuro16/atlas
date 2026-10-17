@@ -16,23 +16,13 @@
  *   明るい面・細いヘアライン・落ち着いた文字色。色で飾らない。
  */
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { supabaseAdmin, type SharedPlanRow, type TripDayPlan } from '@/lib/supabase-server';
+import { pickLang, strings, C, type Lang } from '@/lib/strings';
 
 const APP_STORE_URL = 'https://apps.apple.com/app/atlas-travel/id0000000000'; // TODO: 実際のIDに更新
 
-/** アプリの v1.1 light palette（atlas-app/lib/v11.ts）と同じ値 */
-const C = {
-  canvas: '#FBF9F6',
-  sheet: '#FFFFFF',
-  ink: '#14161A',
-  inkSub: '#565C65',
-  inkFaint: '#6C7178',
-  line: 'rgba(20,22,26,0.09)',
-  accentText: '#2B5FC7',
-  accentSoft: '#E5EEFD',
-};
-
-const MONTHS = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+// palette と文言は lib/strings.ts（トップページと共有）
 
 export async function generateMetadata({
   params,
@@ -40,6 +30,7 @@ export async function generateMetadata({
   params: Promise<{ token: string }>;
 }): Promise<Metadata> {
   const { token } = await params;
+  const s = strings(pickLang((await headers()).get('accept-language')));
   const { data } = await supabaseAdmin
     .from('shared_plans')
     .select('plan_data, destination, month')
@@ -47,15 +38,13 @@ export async function generateMetadata({
     .eq('is_active', true)
     .maybeSingle<SharedPlanRow>();
 
-  if (!data) return { title: 'Atlas — 旅行プラン' };
+  if (!data) return { title: s.metaFallbackTitle };
   const plan = data.plan_data;
+  const description = `${s.metaWhen(data.destination, data.month)} · ${plan.tagline}`;
   return {
     title: `${plan.name} — Atlas`,
-    description: `${data.destination} ${data.month}月 ・ ${plan.tagline}`,
-    openGraph: {
-      title: `${plan.name} — Atlas`,
-      description: `${data.destination} ${data.month}月 ・ ${plan.tagline}`,
-    },
+    description,
+    openGraph: { title: `${plan.name} — Atlas`, description },
   };
 }
 
@@ -65,6 +54,9 @@ export default async function SharedPlanPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
+  // 共有リンクは未ログインで開かれる。言語は Accept-Language だけで決める
+  const lang = pickLang((await headers()).get('accept-language'));
+  const s = strings(lang);
 
   const { data, error } = await supabaseAdmin
     .from('shared_plans')
@@ -75,38 +67,26 @@ export default async function SharedPlanPage({
   // トークンが存在しない
   if (error || !data) {
     return (
-      <ErrorPage
-        title="プランが見つかりません"
-        subtitle="このリンクは存在しないか、すでに削除されています。"
-        hint="URLが正しいか確認してください。"
-      />
+      <ErrorPage lang={lang} title={s.notFoundTitle} subtitle={s.notFoundSubtitle} hint={s.notFoundHint} />
     );
   }
 
   // 期限切れ
   if (data.expires_at && new Date(data.expires_at) < new Date()) {
     return (
-      <ErrorPage
-        title="このリンクは期限切れです"
-        subtitle="共有リンクの有効期限が過ぎています。"
-        hint="プランを共有した本人に新しいリンクを発行してもらってください。"
-      />
+      <ErrorPage lang={lang} title={s.expiredTitle} subtitle={s.expiredSubtitle} hint={s.expiredHint} />
     );
   }
 
   // 無効化済み
   if (!data.is_active || data.revoked_at) {
     return (
-      <ErrorPage
-        title="このリンクは無効化されました"
-        subtitle="共有者がリンクを無効化しました。"
-        hint="プランを共有した本人に連絡してみてください。"
-      />
+      <ErrorPage lang={lang} title={s.revokedTitle} subtitle={s.revokedSubtitle} hint={s.revokedHint} />
     );
   }
 
   const plan = data.plan_data;
-  const dates = `${MONTHS[data.month - 1]} · ${plan.days.length}日間`;
+  const dates = s.monthDays(data.month, plan.days.length);
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: C.canvas }}>
@@ -166,6 +146,7 @@ export default async function SharedPlanPage({
               }))}
               lunch={day.lunch}
               dinner={day.dinner}
+              lang={lang}
             />
           ))}
         </div>
@@ -206,13 +187,15 @@ export default async function SharedPlanPage({
  * 施設ごとの tips は出さない。
  */
 function DaySection({
-  day, activities, lunch, dinner,
+  day, activities, lunch, dinner, lang,
 }: {
   day: number;
   activities: { time: string; name: string; duration: string }[];
   lunch?: string;
   dinner?: string;
+  lang: Lang;
 }) {
+  const s = strings(lang);
   return (
     <section className="pt-7">
       <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.ink }}>
@@ -253,13 +236,13 @@ function DaySection({
         >
           {lunch && (
             <div>
-              <p className="text-[11.5px]" style={{ color: C.inkFaint }}>ランチ</p>
+              <p className="text-[11.5px]" style={{ color: C.inkFaint }}>{s.lunch}</p>
               <p className="mt-0.5 text-[14px]" style={{ color: C.inkSub }}>{lunch}</p>
             </div>
           )}
           {dinner && (
             <div>
-              <p className="text-[11.5px]" style={{ color: C.inkFaint }}>ディナー</p>
+              <p className="text-[11.5px]" style={{ color: C.inkFaint }}>{s.dinner}</p>
               <p className="mt-0.5 text-[14px]" style={{ color: C.inkSub }}>{dinner}</p>
             </div>
           )}
@@ -269,7 +252,11 @@ function DaySection({
   );
 }
 
-function ErrorPage({ title, subtitle, hint }: { title: string; subtitle: string; hint?: string }) {
+function ErrorPage({ lang, title, subtitle, hint }: {
+  lang: Lang; title: string; subtitle: string; hint?: string;
+}) {
+  // 🔴 以前の href="/" は create-next-app 由来の天気プロトタイプに着地していた。
+  //   いまの `/` は共有ページと同じ見た目の Atlas の案内なので、そのままでよい。
   return (
     <div
       className="flex min-h-screen flex-col items-center justify-center px-6 text-center"
@@ -288,7 +275,7 @@ function ErrorPage({ title, subtitle, hint }: { title: string; subtitle: string;
         className="mt-8 text-[13.5px] font-semibold underline underline-offset-2"
         style={{ color: C.accentText }}
       >
-        トップへ戻る
+        {strings(lang).backHome}
       </a>
     </div>
   );
