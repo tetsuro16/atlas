@@ -25,7 +25,7 @@ export type Strings = {
   revokedTitle: string; revokedSubtitle: string; revokedHint: string;
   backHome: string;
   homeTagline: string; homeBody: string;
-  homeTerms: string; homePrivacy: string; homeTokusho: string; homeContact: string;
+  homeTerms: string; homePrivacy: string; homeTokusho: string; homeSupport: string; homeContact: string;
   /** 共有ページの「自分でもつくる」導線 */
   shareInviteLead: string; shareOpenAppStore: string; shareComingSoon: string;
   shareCtaTitle: string; shareCtaBody: string; shareFooter: string;
@@ -54,6 +54,7 @@ const JA: Strings = {
   homeTerms: '利用規約',
   homePrivacy: 'プライバシーポリシー',
   homeTokusho: '特定商取引法に基づく表記',
+  homeSupport: 'サポート',
   homeContact: 'お問い合わせ',
   // 共有ページの導線
   shareInviteLead: '自分の旅もAtlasでつくる',
@@ -86,6 +87,7 @@ const EN: Strings = {
   homeTerms: 'Terms of Service',
   homePrivacy: 'Privacy Policy',
   homeTokusho: 'Specified Commercial Transactions',
+  homeSupport: 'Support',
   homeContact: 'Contact',
   shareInviteLead: 'Plan your own trip with Atlas',
   shareOpenAppStore: 'Open in the App Store',

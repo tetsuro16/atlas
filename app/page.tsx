@@ -60,6 +60,9 @@ export default async function Home() {
           <a href="/tokusho.html" className="underline underline-offset-2" style={{ color: C.accentText }}>
             {s.homeTokusho}
           </a>
+          <a href="/support.html" className="underline underline-offset-2" style={{ color: C.accentText }}>
+            {s.homeSupport}
+          </a>
           <a href="mailto:atlas.app.support@gmail.com" className="underline underline-offset-2" style={{ color: C.accentText }}>
             {s.homeContact}
           </a>
