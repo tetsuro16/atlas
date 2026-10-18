@@ -40,13 +40,26 @@ export default async function Home() {
           {s.homeBody}
         </p>
 
-        {/* ⚠ terms / privacy の HTML はリポジトリ直下にあるが public/ に無く、
-            いまの配信では 404 になる。死んだリンクを置かないので、ここでは出さない
-            （App Store 提出までに配信先を決める。別件） */}
+        {/*
+          法務ページは素の HTML（`public/*.html`）。Next のルートにせず、
+          同じファイルをリポジトリ直下にも置いて GitHub Pages
+          （`tetsuro16.github.io/atlas/...`）から配信している。
+          🔴 出荷済みのアプリ内リンクは GitHub Pages 側を指しているので、
+            直下のファイルを消さない。片方だけ直さない（2 箇所は同じ内容）。
+        */}
         <div
-          className="mt-10 border-t pt-6 text-[13.5px]"
+          className="mt-10 flex flex-wrap gap-x-5 gap-y-2 border-t pt-6 text-[13.5px]"
           style={{ borderColor: C.line }}
         >
+          <a href="/terms-of-service.html" className="underline underline-offset-2" style={{ color: C.accentText }}>
+            {s.homeTerms}
+          </a>
+          <a href="/privacy-policy.html" className="underline underline-offset-2" style={{ color: C.accentText }}>
+            {s.homePrivacy}
+          </a>
+          <a href="/tokusho.html" className="underline underline-offset-2" style={{ color: C.accentText }}>
+            {s.homeTokusho}
+          </a>
           <a href="mailto:atlas.app.support@gmail.com" className="underline underline-offset-2" style={{ color: C.accentText }}>
             {s.homeContact}
           </a>

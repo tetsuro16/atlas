@@ -25,7 +25,10 @@ export type Strings = {
   revokedTitle: string; revokedSubtitle: string; revokedHint: string;
   backHome: string;
   homeTagline: string; homeBody: string;
-  homeTerms: string; homePrivacy: string; homeContact: string;
+  homeTerms: string; homePrivacy: string; homeTokusho: string; homeContact: string;
+  /** 共有ページの「自分でもつくる」導線 */
+  shareInviteLead: string; shareOpenAppStore: string; shareComingSoon: string;
+  shareCtaTitle: string; shareCtaBody: string; shareFooter: string;
   /** OG / <title> 用。行き先と月を言語に合わせて並べる */
   metaWhen: (destination: string, month: number) => string;
   metaFallbackTitle: string;
@@ -50,7 +53,15 @@ const JA: Strings = {
   homeBody: 'Atlas は、旅先の天気に合わせて服装と行程を組み立てる iPhone アプリです。共有されたリンクを開くと、その旅の行程をそのまま読めます。',
   homeTerms: '利用規約',
   homePrivacy: 'プライバシーポリシー',
+  homeTokusho: '特定商取引法に基づく表記',
   homeContact: 'お問い合わせ',
+  // 共有ページの導線
+  shareInviteLead: '自分の旅もAtlasでつくる',
+  shareOpenAppStore: 'App Storeで開く',
+  shareComingSoon: 'iPhoneアプリ（近日公開）',
+  shareCtaTitle: 'Atlasで旅を計画する',
+  shareCtaBody: '行き先を決めると、旅程と持ち物がまとまります。',
+  shareFooter: 'Atlasアプリで作成した旅行プランのスナップショットです',
   metaWhen: (d, m) => `${d} ${m}月`,
   metaFallbackTitle: 'Atlas — 旅行プラン',
 };
@@ -74,7 +85,14 @@ const EN: Strings = {
   homeBody: 'Atlas is an iPhone app that builds your clothing and your itinerary around the weather at your destination. Open a shared link and you can read that trip exactly as it was planned.',
   homeTerms: 'Terms of Service',
   homePrivacy: 'Privacy Policy',
+  homeTokusho: 'Specified Commercial Transactions',
   homeContact: 'Contact',
+  shareInviteLead: 'Plan your own trip with Atlas',
+  shareOpenAppStore: 'Open in the App Store',
+  shareComingSoon: 'iPhone app — coming soon',
+  shareCtaTitle: 'Plan a trip with Atlas',
+  shareCtaBody: 'Pick a destination and Atlas lays out the itinerary and what to pack.',
+  shareFooter: 'A snapshot of a trip planned in the Atlas app',
   metaWhen: (d, m) => `${d}, ${['January','February','March','April','May','June','July','August','September','October','November','December'][m - 1]}`,
   metaFallbackTitle: 'Atlas — Travel plan',
 };

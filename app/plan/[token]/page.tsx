@@ -20,7 +20,14 @@ import { headers } from 'next/headers';
 import { supabaseAdmin, type SharedPlanRow, type TripDayPlan } from '@/lib/supabase-server';
 import { pickLang, strings, C, type Lang } from '@/lib/strings';
 
-const APP_STORE_URL = 'https://apps.apple.com/app/atlas-travel/id0000000000'; // TODO: 実際のIDに更新
+/**
+ * 🔴 App Store の URL は env でだけ渡す（`NEXT_PUBLIC_APP_STORE_URL`）。
+ *   以前はここに `id0000000000` のプレースホルダが直書きされていて、
+ *   production の共有ページが**存在しない App Store ページ**へのリンクを
+ *   全員に出していた。App Store の ID が決まるまでリンクを張らない
+ *   （未設定なら「近日公開」とだけ出す）。
+ */
+const APP_STORE_URL = process.env.NEXT_PUBLIC_APP_STORE_URL?.trim() || null;
 
 // palette と文言は lib/strings.ts（トップページと共有）
 
@@ -33,12 +40,20 @@ export async function generateMetadata({
   const s = strings(pickLang((await headers()).get('accept-language')));
   const { data } = await supabaseAdmin
     .from('shared_plans')
-    .select('plan_data, destination, month')
+    // 🔴 ページ本体と同じ 3 つの条件で判定する。`is_active` だけを見ていた頃は、
+    //   期限切れのリンクでも <title> と OG に行き先・プラン名が出ていた
+    //   （本文は「期限切れ」と出しているのに、タイトルだけ中身を漏らす）。
+    .select('plan_data, destination, month, is_active, revoked_at, expires_at')
     .eq('share_token', token)
-    .eq('is_active', true)
     .maybeSingle<SharedPlanRow>();
 
-  if (!data) return { title: s.metaFallbackTitle };
+  const readable =
+    !!data &&
+    data.is_active &&
+    !data.revoked_at &&
+    (!data.expires_at || new Date(data.expires_at) >= new Date());
+
+  if (!data || !readable) return { title: s.metaFallbackTitle };
   const plan = data.plan_data;
   const description = `${s.metaWhen(data.destination, data.month)} · ${plan.tagline}`;
   return {
@@ -122,15 +137,21 @@ export default async function SharedPlanPage({
           style={{ borderColor: C.line }}
         >
           <span className="text-[13px]" style={{ color: C.inkSub }}>
-            自分の旅もAtlasでつくる
+            {s.shareInviteLead}
           </span>
-          <a
-            href={APP_STORE_URL}
-            className="text-[13px] font-semibold underline underline-offset-2"
-            style={{ color: C.accentText }}
-          >
-            App Storeで開く
-          </a>
+          {APP_STORE_URL ? (
+            <a
+              href={APP_STORE_URL}
+              className="text-[13px] font-semibold underline underline-offset-2"
+              style={{ color: C.accentText }}
+            >
+              {s.shareOpenAppStore}
+            </a>
+          ) : (
+            <span className="text-[13px] font-semibold" style={{ color: C.inkFaint }}>
+              {s.shareComingSoon}
+            </span>
+          )}
         </div>
 
         {/* ── 3. 旅程 ── */}
@@ -157,22 +178,28 @@ export default async function SharedPlanPage({
           style={{ borderColor: C.line, backgroundColor: C.sheet }}
         >
           <p className="text-[15.5px] font-bold" style={{ color: C.ink }}>
-            Atlasで旅を計画する
+            {s.shareCtaTitle}
           </p>
           <p className="mt-1 text-[13px] leading-relaxed" style={{ color: C.inkSub }}>
-            行き先を決めると、旅程と持ち物がまとまります。
+            {s.shareCtaBody}
           </p>
-          <a
-            href={APP_STORE_URL}
-            className="mt-4 inline-block rounded-full px-6 py-3 text-[14px] font-bold"
-            style={{ backgroundColor: C.accentSoft, color: C.accentText }}
-          >
-            App Storeで開く
-          </a>
+          {APP_STORE_URL ? (
+            <a
+              href={APP_STORE_URL}
+              className="mt-4 inline-block rounded-full px-6 py-3 text-[14px] font-bold"
+              style={{ backgroundColor: C.accentSoft, color: C.accentText }}
+            >
+              {s.shareOpenAppStore}
+            </a>
+          ) : (
+            <p className="mt-4 text-[13px] font-semibold" style={{ color: C.inkFaint }}>
+              {s.shareComingSoon}
+            </p>
+          )}
         </div>
 
         <p className="py-8 text-center text-[11.5px]" style={{ color: C.inkFaint }}>
-          Atlasアプリで作成した旅行プランのスナップショットです
+          {s.shareFooter}
         </p>
       </div>
     </div>
